@@ -1,0 +1,3 @@
+"""
+Grounding DINO application package.
+"""

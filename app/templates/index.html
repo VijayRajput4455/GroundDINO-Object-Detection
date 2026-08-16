@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grounding DINO - Zero-Shot Object Detection Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --accent: #8b5cf6;
+            --accent-glow: rgba(139, 92, 246, 0.3);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --radius-lg: 16px;
+            --radius-md: 10px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0b0f19 0%, #111827 50%, #0f172a 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--card-border);
+            padding: 18px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo-box {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 20px;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .logo-title {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #ffffff, #93c5fd);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid var(--card-border);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #10b981;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+            width: 100%;
+            flex: 1;
+            display: grid;
+            grid-template-columns: 440px 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 1024px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-lg);
+            padding: 26px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        .panel-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Dropzone */
+        .dropzone {
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: var(--radius-md);
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(15, 23, 42, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.08);
+        }
+
+        .dropzone-icon {
+            font-size: 36px;
+            margin-bottom: 10px;
+            opacity: 0.8;
+        }
+
+        .dropzone-text {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .dropzone-text strong {
+            color: var(--primary);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .preview-container {
+            position: relative;
+            width: 100%;
+            max-height: 220px;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            display: none;
+        }
+
+        .preview-container img {
+            width: 100%;
+            height: 220px;
+            object-fit: cover;
+        }
+
+        .remove-img-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(0, 0, 0, 0.7);
+            border: none;
+            color: #fff;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .remove-img-btn:hover {
+            background: #ef4444;
+        }
+
+        /* Form elements */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        input[type="text"] {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            padding: 12px 16px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        .presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
+        }
+
+        .chip {
+            background: rgba(51, 65, 85, 0.6);
+            border: 1px solid var(--card-border);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .chip:hover {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .slider-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--primary);
+        }
+
+        .val-badge {
+            font-family: 'Fira Code', monospace;
+            font-size: 13px;
+            color: var(--primary);
+            background: rgba(59, 130, 246, 0.15);
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        .btn-submit {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border: none;
+            color: #fff;
+            padding: 14px;
+            border-radius: var(--radius-md);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px var(--accent-glow);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Results view */
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .tabs {
+            display: flex;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 4px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--card-border);
+        }
+
+        .tab {
+            padding: 6px 16px;
+            font-size: 13px;
+            color: var(--text-muted);
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: var(--primary);
+            color: #fff;
+            font-weight: 500;
+        }
+
+        .display-area {
+            position: relative;
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .placeholder-text {
+            color: var(--text-muted);
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .display-area img {
+            max-width: 100%;
+            max-height: 550px;
+            object-fit: contain;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 14px;
+        }
+
+        .stat-card {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--card-border);
+            padding: 14px;
+            border-radius: var(--radius-md);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        /* Table */
+        .table-box {
+            overflow-x: auto;
+            max-height: 240px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        th {
+            color: var(--text-muted);
+            font-weight: 600;
+            background: rgba(15, 23, 42, 0.8);
+            position: sticky;
+            top: 0;
+        }
+
+        .tag-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 500;
+            font-size: 12px;
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+        }
+
+        .code-box {
+            background: #090d16;
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            padding: 14px;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            color: #38bdf8;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .btn-download {
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 6px 14px;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .btn-download:hover {
+            background: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo-box">
+            <div class="logo-icon">GD</div>
+            <div>
+                <div class="logo-title">Grounding DINO Studio</div>
+                <div style="font-size: 11px; color: var(--text-muted);">Zero-Shot Object Detection & Vision-Language API</div>
+            </div>
+        </div>
+        <div class="status-badge">
+            <span class="status-dot"></span>
+            <span id="device-info">Model Ready</span>
+        </div>
+    </header>
+
+    <main>
+        <!-- Left Panel: Controls -->
+        <section class="panel">
+            <div class="panel-title">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                Input Image & Prompt
+            </div>
+
+            <!-- Upload Area -->
+            <div class="dropzone" id="dropzone">
+                <div class="dropzone-icon">📷</div>
+                <div class="dropzone-text">
+                    <strong>Click to upload</strong> or drag & drop<br>
+                    PNG, JPG, WEBP, BMP supported
+                </div>
+            </div>
+            <input type="file" id="file-input" accept="image/*">
+
+            <div class="preview-container" id="preview-container">
+                <img id="preview-img" src="" alt="Input preview">
+                <button class="remove-img-btn" id="remove-img-btn">&times;</button>
+            </div>
+
+            <!-- Text Prompt -->
+            <div class="form-group">
+                <label for="prompt-input">
+                    Detection Text Prompt
+                </label>
+                <input type="text" id="prompt-input" placeholder="e.g. person, car, dog, chair" value="person, car, dog">
+                <div class="presets">
+                    <span class="chip" onclick="setPrompt('person, car, dog')">person, car, dog</span>
+                    <span class="chip" onclick="setPrompt('cat, chair, laptop')">cat, chair, laptop</span>
+                    <span class="chip" onclick="setPrompt('glasses, watch, phone')">glasses, watch, phone</span>
+                    <span class="chip" onclick="setPrompt('tree, building, street')">tree, building, street</span>
+                </div>
+            </div>
+
+            <!-- Thresholds -->
+            <div class="form-group">
+                <label>
+                    Box Threshold (Confidence)
+                    <span class="val-badge" id="box-val">0.35</span>
+                </label>
+                <div class="slider-box">
+                    <input type="range" id="box-threshold" min="0.1" max="0.9" step="0.05" value="0.35" oninput="document.getElementById('box-val').innerText = this.value">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    Text Threshold
+                    <span class="val-badge" id="text-val">0.25</span>
+                </label>
+                <div class="slider-box">
+                    <input type="range" id="text-threshold" min="0.1" max="0.9" step="0.05" value="0.25" oninput="document.getElementById('text-val').innerText = this.value">
+                </div>
+            </div>
+
+            <button class="btn-submit" id="submit-btn">
+                <div class="spinner" id="btn-spinner"></div>
+                <span id="btn-text">Detect Objects</span>
+            </button>
+        </section>
+
+        <!-- Right Panel: Detections Output -->
+        <section class="panel">
+            <div class="results-header">
+                <div class="panel-title">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    Detection Results
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <div class="tabs">
+                        <button class="tab active" id="tab-annotated" onclick="switchView('annotated')">Annotated</button>
+                        <button class="tab" id="tab-original" onclick="switchView('original')">Original</button>
+                    </div>
+                    <button class="btn-download" id="download-btn" style="display: none;" onclick="downloadAnnotated()">
+                        ⬇ Save
+                    </button>
+                </div>
+            </div>
+
+            <!-- Image View -->
+            <div class="display-area" id="display-area">
+                <div class="placeholder-text" id="placeholder">
+                    Upload an image and click <strong>Detect Objects</strong> to see predictions.
+                </div>
+                <img id="result-img" src="" alt="Detection output" style="display: none;">
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Total Detections</div>
+                    <div class="stat-value" id="stat-count">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Inference Time</div>
+                    <div class="stat-value" id="stat-time">0 ms</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Prompt Target</div>
+                    <div class="stat-value" id="stat-prompt" style="font-size: 14px; font-weight: 500;">-</div>
+                </div>
+            </div>
+
+            <!-- Table of Detections -->
+            <div>
+                <div style="font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text-muted);">Bounding Boxes</div>
+                <div class="table-box">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Label</th>
+                                <th>Confidence</th>
+                                <th>Box [x1, y1, x2, y2]</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detections-tbody">
+                            <tr>
+                                <td colspan="4" style="text-align: center; color: var(--text-muted);">No detections yet</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- JSON Output -->
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <div style="font-size: 14px; font-weight: 600; color: var(--text-muted);">JSON Response</div>
+                    <button class="chip" onclick="copyJSON()">Copy JSON</button>
+                </div>
+                <div class="code-box" id="json-box">[]</div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let selectedFile = null;
+        let originalImageDataUrl = null;
+        let annotatedImageBase64 = null;
+        let currentDetections = [];
+
+        // Elements
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('file-input');
+        const previewContainer = document.getElementById('preview-container');
+        const previewImg = document.getElementById('preview-img');
+        const removeImgBtn = document.getElementById('remove-img-btn');
+        const promptInput = document.getElementById('prompt-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const btnSpinner = document.getElementById('btn-spinner');
+        const btnText = document.getElementById('btn-text');
+        const displayArea = document.getElementById('display-area');
+        const placeholder = document.getElementById('placeholder');
+        const resultImg = document.getElementById('result-img');
+        const downloadBtn = document.getElementById('download-btn');
+        const statCount = document.getElementById('stat-count');
+        const statTime = document.getElementById('stat-time');
+        const statPrompt = document.getElementById('stat-prompt');
+        const detectionsTbody = document.getElementById('detections-tbody');
+        const jsonBox = document.getElementById('json-box');
+
+        // Fetch health info
+        fetch('/health')
+            .then(res => res.json())
+            .then(data => {
+                const deviceInfo = document.getElementById('device-info');
+                deviceInfo.innerText = `${data.model_name || 'Grounding DINO'} (${data.device || 'cpu'})`;
+            }).catch(() => {});
+
+        // Drag & Drop
+        dropzone.addEventListener('click', () => fileInput.click());
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFileSelect(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        removeImgBtn.addEventListener('click', () => {
+            selectedFile = null;
+            originalImageDataUrl = null;
+            previewContainer.style.display = 'none';
+            dropzone.style.display = 'block';
+            fileInput.value = '';
+        });
+
+        function handleFileSelect(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please select a valid image file.');
+                return;
+            }
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                originalImageDataUrl = e.target.result;
+                previewImg.src = originalImageDataUrl;
+                dropzone.style.display = 'none';
+                previewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function setPrompt(text) {
+            promptInput.value = text;
+        }
+
+        function switchView(view) {
+            document.getElementById('tab-annotated').classList.toggle('active', view === 'annotated');
+            document.getElementById('tab-original').classList.toggle('active', view === 'original');
+
+            if (view === 'annotated' && annotatedImageBase64) {
+                resultImg.src = 'data:image/jpeg;base64,' + annotatedImageBase64;
+            } else if (view === 'original' && originalImageDataUrl) {
+                resultImg.src = originalImageDataUrl;
+            }
+        }
+
+        submitBtn.addEventListener('click', async () => {
+            if (!selectedFile) {
+                alert('Please upload an image first.');
+                return;
+            }
+
+            const prompt = promptInput.value.trim();
+            if (!prompt) {
+                alert('Please enter a detection prompt.');
+                return;
+            }
+
+            const boxThreshold = parseFloat(document.getElementById('box-threshold').value);
+            const textThreshold = parseFloat(document.getElementById('text-threshold').value);
+
+            // UI Loading state
+            submitBtn.disabled = true;
+            btnSpinner.style.display = 'block';
+            btnText.innerText = 'Detecting...';
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('prompt', prompt);
+            formData.append('box_threshold', boxThreshold);
+            formData.append('text_threshold', textThreshold);
+
+            const startTime = performance.now();
+
+            try {
+                const response = await fetch('/api/v1/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const duration = Math.round(performance.now() - startTime);
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.detail || 'Detection failed');
+                }
+
+                const data = await response.json();
+                currentDetections = data.detections || [];
+                annotatedImageBase64 = data.annotated_image;
+
+                // Render output
+                placeholder.style.display = 'none';
+                resultImg.style.display = 'block';
+                resultImg.src = 'data:image/jpeg;base64,' + annotatedImageBase64;
+                downloadBtn.style.display = 'inline-flex';
+
+                // Stats
+                statCount.innerText = currentDetections.length;
+                statTime.innerText = `${duration} ms`;
+                statPrompt.innerText = prompt;
+
+                // Table
+                renderTable(currentDetections);
+
+                // JSON
+                jsonBox.innerText = JSON.stringify(data.detections, null, 2);
+
+            } catch (err) {
+                alert(`Error: ${err.message}`);
+            } finally {
+                submitBtn.disabled = false;
+                btnSpinner.style.display = 'none';
+                btnText.innerText = 'Detect Objects';
+            }
+        });
+
+        function renderTable(detections) {
+            if (!detections || detections.length === 0) {
+                detectionsTbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No objects detected. Try lowering the box threshold.</td></tr>`;
+                return;
+            }
+
+            detectionsTbody.innerHTML = detections.map((det, index) => `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td><span class="tag-badge">${escapeHtml(det.label)}</span></td>
+                    <td style="font-family: 'Fira Code', monospace; color: #10b981;">${det.score.toFixed(4)}</td>
+                    <td style="font-family: 'Fira Code', monospace; font-size: 11px; color: var(--text-muted);">[${det.box.join(', ')}]</td>
+                </tr>
+            `).join('');
+        }
+
+        function downloadAnnotated() {
+            if (!annotatedImageBase64) return;
+            const a = document.createElement('a');
+            a.href = 'data:image/jpeg;base64,' + annotatedImageBase64;
+            a.download = 'grounding_dino_detected.jpg';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function copyJSON() {
+            navigator.clipboard.writeText(jsonBox.innerText);
+            alert('JSON copied to clipboard!');
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, function(m) {
+                return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}[m];
+            });
+        }
+    </script>
+</body>
+</html>

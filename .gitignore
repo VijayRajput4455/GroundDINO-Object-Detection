@@ -1,0 +1,28 @@
+# Python byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest / Cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Large model downloads & runtime outputs
+output/*
+!output/.gitkeep
+models/*
+!models/.gitkeep
+
+# IDE / OS specific
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
